@@ -4,7 +4,7 @@
 
 Pick a genre, a key and a chord progression (or simply play your chords into it), press **GENERATE**, shape the line with a few knobs, edit it in the built-in piano roll and **drag it into your DAW as MIDI**. The built-in bass engine plays it straight away, so you hear the result in context.
 
-Alpha Bass8 includes **four Bachata bass styles** — Tradicional, Moderna / Urbana, Sensual and Derecho / Mambo — alongside 25 other genres.
+Alpha Bass8 includes **four Bachata bass styles** — Tradicional, Moderna / Urbana, 808 and Derecho / Mambo — alongside 25 other genres.
 
 ![Alpha Bass8](docs/screenshot.png)
 
@@ -13,7 +13,7 @@ Alpha Bass8 includes **four Bachata bass styles** — Tradicional, Moderna / Urb
 ## Features
 
 - **29 genres**, grouped by family
-  - **Bachata:** Tradicional, Moderna / Urbana, Sensual, Derecho / Mambo
+  - **Bachata:** Tradicional, Moderna / Urbana, 808, Derecho / Mambo
   - **Urban:** Hip Hop, Trap, Drill, Lo-Fi, R&B, Neo Soul
   - **Pop:** Pop, Future Pop, Synthwave
   - **Dance:** House, Deep House, Tech House, Techno, Drum & Bass, Dubstep, Future Bass
@@ -34,7 +34,7 @@ Alpha Bass8 includes **four Bachata bass styles** — Tradicional, Moderna / Urb
   - **Sampler:** load your own one-shot (WAV, AIFF, FLAC, OGG, MP3) or drop it on the window
   - Sub oscillator, 12/24 dB low-pass, band-pass and high-pass filter with envelope, amp envelope, 808 pitch drop, glide, drive
   - FX: stereo chorus and reverb on the upper band only (the low end stays mono), glue compressor, width, safety soft clipper
-- **41 factory sounds** in 8 categories (Bachata, 808, Sub, Analog, Reese, Acid, Dance, Pluck, Sampler), random sound button, sound lock, and **user presets** saved in `Documents/Alpha Bass8/Presets`.
+- **42 factory sounds** in 8 categories (Bachata, 808, Sub, Analog, Reese, Acid, Dance, Pluck, Sampler), random sound button, sound lock, and **user presets** saved in `Documents/Alpha Bass8/Presets`.
 - **Resizable** black-and-red hardware-style interface (60 % – 160 %).
 
 ## Download
