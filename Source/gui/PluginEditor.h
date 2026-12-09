@@ -59,7 +59,7 @@ private:
     juce::TextButton* lockBtn = nullptr;
     juce::TextButton* undoBtn = nullptr;
     juce::TextButton* redoBtn = nullptr;
-    juce::Slider* bpmSlider = nullptr;
+    std::unique_ptr<BpmBox> bpmBox;
 
     theme::ImageCache background;
     int engineShown = -1;

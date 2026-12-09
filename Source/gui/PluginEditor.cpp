@@ -127,13 +127,9 @@ MainView::MainView (AlphaBass8Processor& p)
         caption ({ x + 124, y + 152, 50, 20 }, "TEMPO");
         if (proc.isStandalone())
         {
-            auto& s = *sliders.add (new juce::Slider (juce::Slider::LinearBarVertical, juce::Slider::NoTextBox));
-            s.setBounds (x + 176, y + 151, 166, 22);
-            s.setTooltip ("Tempo (drag up / down)");
-            s.setMouseDragSensitivity (300);
-            addAndMakeVisible (s);
-            sAtt.add (new SA (apvts, pid::bpm, s));
-            bpmSlider = &s;
+            bpmBox = std::make_unique<BpmBox> (*apvts.getParameter (pid::bpm));
+            bpmBox->setBounds (x + 176, y + 151, 166, 22);
+            addAndMakeVisible (*bpmBox);
         }
         else
         {
@@ -433,7 +429,7 @@ void MainView::tick()
     const juce::String pt = playing && ! proc.hostIsPlaying.load() ? "STOP" : "PLAY";
     if (playBtn->getButtonText() != pt) playBtn->setButtonText (pt);
 
-    if (bpmSlider == nullptr)
+    if (bpmBox == nullptr)
         bpmLcd.setText (juce::String (proc.currentBpm.load(), 1) + " BPM");
 
     // status

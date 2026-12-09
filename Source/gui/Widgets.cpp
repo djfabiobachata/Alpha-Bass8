@@ -581,4 +581,129 @@ void LcdLabel::paint (juce::Graphics& g)
     g.setFont (mono (fontHeight));
     g.drawFittedText (text, getLocalBounds().reduced (7, 2), just, 2, 0.85f);
 }
+//==============================================================================
+BpmBox::BpmBox (juce::RangedAudioParameter& p)
+    : param (p), attachment (p, [this] (float v) { value = v; repaint(); })
+{
+    setOpaque (true);
+    setMouseCursor (juce::MouseCursor::UpDownResizeCursor);
+    setTooltip ("Tempo: drag up / down (Shift = fine), mouse wheel or arrows. Double-click to type an exact BPM.");
+    editor.setJustification (juce::Justification::centred);
+    editor.setInputRestrictions (7, "0123456789.,");
+    editor.setSelectAllWhenFocused (true);
+    editor.setFont (theme::mono (15.0f));
+    editor.setColour (juce::TextEditor::backgroundColourId, theme::col::lcd);
+    editor.setColour (juce::TextEditor::textColourId, juce::Colours::white);
+    editor.setColour (juce::TextEditor::highlightColourId, theme::col::red.withAlpha (0.6f));
+    editor.setColour (juce::CaretComponent::caretColourId, juce::Colours::white);
+    editor.onReturnKey = [this] { commitEditor(); };
+    editor.onFocusLost = [this] { commitEditor(); };
+    editor.onEscapeKey = [this] { editor.setVisible (false); repaint(); };
+    addChildComponent (editor);
+    attachment.sendInitialUpdate();
+}
+
+juce::String BpmBox::format (double v)
+{
+    if (std::abs (v - std::round (v)) < 0.005) return juce::String (juce::roundToInt (v));
+    auto t = juce::String (v, 2);
+    while (t.endsWithChar ('0')) t = t.dropLastCharacters (1);
+    return t;
+}
+
+void BpmBox::resized() { editor.setBounds (getLocalBounds().withTrimmedRight (18).reduced (2)); }
+
+void BpmBox::paint (juce::Graphics& g)
+{
+    const auto r = getLocalBounds().toFloat();
+    g.fillAll (juce::Colour (0xff050101));
+    g.setGradientFill (juce::ColourGradient (theme::col::lcd.brighter (0.08f), 0, 0, theme::col::lcd, 0, r.getHeight(), false));
+    g.fillRect (r.reduced (1.5f));
+    g.setColour (isMouseOver (true) ? theme::col::redDim : juce::Colour (0xff2b2b30));
+    g.drawRect (r, 1.0f);
+    if (! editor.isVisible())
+    {
+        g.setColour (theme::col::lcdText);
+        g.setFont (theme::mono (15.0f));
+        g.drawText (format (value) + " BPM", getLocalBounds().withTrimmedRight (18), juce::Justification::centred, false);
+    }
+    // arrows
+    g.setColour (theme::col::red);
+    for (int k = 0; k < 2; ++k)
+    {
+        const auto a = (k == 0 ? upArrow() : downArrow()).toFloat().reduced (5.0f, 3.0f);
+        juce::Path tri;
+        if (k == 0) tri.addTriangle (a.getX(), a.getBottom(), a.getRight(), a.getBottom(), a.getCentreX(), a.getY());
+        else        tri.addTriangle (a.getX(), a.getY(), a.getRight(), a.getY(), a.getCentreX(), a.getBottom());
+        g.fillPath (tri);
+    }
+}
+
+void BpmBox::setBpm (double v, bool gesture)
+{
+    const auto range = param.getNormalisableRange();
+    v = juce::jlimit ((double) range.start, (double) range.end, std::round (v * 100.0) / 100.0);
+    value = v;
+    if (gesture) attachment.setValueAsPartOfGesture ((float) v);
+    else attachment.setValueAsCompleteGesture ((float) v);
+    repaint();
+}
+
+void BpmBox::mouseDown (const juce::MouseEvent&)
+{
+    dragged = false;
+    dragStartValue = value;
+}
+
+void BpmBox::mouseDrag (const juce::MouseEvent& e)
+{
+    const int dy = -e.getDistanceFromDragStartY();
+    if (! dragged && std::abs (dy) < 3) return;
+    if (! dragged) { dragged = true; attachment.beginGesture(); inGesture = true; }
+    const double v = e.mods.isShiftDown() ? dragStartValue + dy * 0.1 * 0.25
+                                          : std::round (dragStartValue + dy * 0.25);   // 4 px per BPM
+    setBpm (e.mods.isShiftDown() ? std::round (v * 10.0) / 10.0 : v, true);
+}
+
+void BpmBox::mouseUp (const juce::MouseEvent& e)
+{
+    if (inGesture) { attachment.endGesture(); inGesture = false; return; }
+    if (e.mouseWasClicked() && e.getNumberOfClicks() == 1)
+    {
+        const double stepSize = e.mods.isShiftDown() ? 0.1 : 1.0;
+        if (upArrow().contains (e.getPosition()))   setBpm (value + stepSize, false);
+        if (downArrow().contains (e.getPosition())) setBpm (value - stepSize, false);
+    }
+}
+
+void BpmBox::mouseDoubleClick (const juce::MouseEvent& e)
+{
+    if (upArrow().contains (e.getPosition()) || downArrow().contains (e.getPosition())) return;
+    showEditor();
+}
+
+void BpmBox::showEditor()
+{
+    editor.setText (format (value), false);
+    editor.setVisible (true);
+    editor.grabKeyboardFocus();
+    editor.selectAll();
+    repaint();
+}
+
+void BpmBox::commitEditor()
+{
+    if (! editor.isVisible()) return;
+    const double v = editor.getText().replaceCharacter (',', '.').getDoubleValue();
+    editor.setVisible (false);
+    if (v > 0.0) setBpm (v, false);
+    repaint();
+}
+
+void BpmBox::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w)
+{
+    if (std::abs (w.deltaY) < 1.0e-4f) return;
+    const double stepSize = e.mods.isShiftDown() ? 0.1 : 1.0;
+    setBpm (value + (w.deltaY > 0 ? stepSize : -stepSize), false);
+}
 } // namespace ab8

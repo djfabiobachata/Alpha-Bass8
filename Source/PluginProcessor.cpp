@@ -189,8 +189,7 @@ void AlphaBass8Processor::applyGenreDefaults (int genreIndex)
     }
     if (auto* sw = apvts.getParameter (pid::swing))
         sw->setValueNotifyingHost (sw->convertTo0to1 (g.swing * 100.0f));
-    if (auto* b = apvts.getParameter (pid::bpm))
-        b->setValueNotifyingHost (b->convertTo0to1 ((float) g.bpm));
+    // The tempo is never changed here: it belongs to the user (or the host).
 }
 
 void AlphaBass8Processor::detectKeyFromChords()

@@ -4,6 +4,7 @@
 #include "gui/PluginEditor.h"
 #include <chrono>
 #include <iostream>
+#include <set>
 
 using namespace juce;
 using namespace ab8;
@@ -127,6 +128,41 @@ int main (int argc, char** argv)
         CHECK (presetsOk, "every genre points to an existing factory sound");
         std::cout << "  " << generated << " patterns in " << ms << " ms (" << ms / generated * 1000.0 << " us each)\n";
         CHECK (ms / generated < 2.0, "generation is instant (< 2 ms)");
+
+        // Bachata Tradicional: syncopated 1, 2&, 3, 4 groove ("1 e 3 4, 5 e 7 8") with root on the downbeat
+        {
+            bool grooveOk = true, rootOk = true, rolesOk = true;
+            for (auto& gg : genres())
+                if (! gg.roles.empty())
+                {
+                    if (gg.roles.size() != gg.templates.size()) rolesOk = false;
+                    for (auto* r : gg.roles) if (std::strlen (r) != 16) rolesOk = false;
+                    if (gg.fill != nullptr && (std::strlen (gg.fill) != 16 || std::strlen (gg.fillRoles) != 16)) rolesOk = false;
+                }
+            CHECK (rolesOk, "scripted role strings match their templates");
+            const int gi = genreIndexByName ("Bachata Tradicional");
+            for (uint32_t seed = 1; seed < 40; ++seed)
+            {
+                GeneratorSettings s; s.genre = gi; s.bars = 4; s.seed = seed; s.key = 9;
+                Pattern p; Generator::generate (p, s, chords);
+                for (int bar = 0; bar < 3; ++bar)
+                {
+                    std::set<int> on;
+                    for (int i = 0; i < p.numNotes; ++i)
+                    {
+                        const auto& n = p.notes[(size_t) i];
+                        if ((int) n.start / 16 != bar) continue;
+                        on.insert ((int) n.start % 16);
+                        if ((int) n.start % 16 == 0 && n.pitch % 12 != chords[(size_t) bar].root) rootOk = false;
+                    }
+                    for (int must : { 0, 6, 8, 12 }) if (! on.count (must)) grooveOk = false;
+                    for (int st : on) if (st != 0 && st != 6 && st != 8 && st != 12 && st != 14) grooveOk = false;
+                }
+            }
+            CHECK (grooveOk, "Bachata Tradicional plays 1, 2&, 3, 4 in every groove bar");
+            CHECK (rootOk, "Bachata Tradicional starts every bar on the chord root");
+        }
+        CHECK (BpmBox::format (128.0) == "128" && BpmBox::format (127.5) == "127.5" && BpmBox::format (96.25) == "96.25", "BPM display format");
 
         for (int gi = 0; gi < 4; ++gi)
         {
@@ -252,6 +288,7 @@ int main (int argc, char** argv)
         setParam (p, pid::genre, (float) genreIndexByName ("Bachata Derecho / Mambo"));
         MessageManager::getInstance()->runDispatchLoopUntil (150);
         CHECK (! (p.getPattern() == before), "changing genre regenerates the line");
+        CHECK (std::abs (p.apvts.getRawParameterValue (pid::bpm)->load() - 128.0f) < 0.01f, "changing genre keeps the user's tempo");
         p.undo();
         CHECK (p.getPattern() == before, "undo restores the previous line");
 

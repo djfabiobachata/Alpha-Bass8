@@ -21,9 +21,10 @@ Alpha Bass8 includes **four Bachata bass styles** — Tradicional, Moderna / Urb
   - **Latin & Caribbean:** Reggaeton, Salsa Tumbao, Dancehall, Afrobeats
   - **Band:** Rock, Metal
   - **Atmospheric:** Ambient
+- **Real Bachata bass:** the Bachata styles play the idiomatic syncopated groove — *1, 2-and, 3, 4* (counted *1 e 3 4, 5 e 7 8*) — with root on the downbeat, fifth on beat 3 and an octave / walking fill at the end of each 4-bar phrase that leads into the next chord. Complexity adds pickups, octave pops and passing notes on top of that groove.
 - **Genre-aware generator:** every genre has its own rhythm patterns, register, note choices (root, fifth, octave, third, seventh, passing and approach notes), anticipations, slides and swing. The same seed and settings always give the same line, so the knobs *morph* the current bassline instead of replacing it.
 - **Generator controls:** Complexity, Density, Octave jumps, Slides, Swing, Length (1 / 2 / 4 / 8 bars), Variation, Undo / Redo, transpose ±1.
-- **Chords:** 20 progressions (including five Bachata progressions), a per-bar chord lane you can click to set any chord, and **Chord Listen**: play chords into the plugin and it detects them (and the key) automatically.
+- **Chords:** 21 progressions (including six Bachata progressions), a per-bar chord lane you can click to set any chord, and **Chord Listen**: play chords into the plugin and it detects them (and the key) automatically.
 - **Smart transpose:** changing the key moves the line and the chords by the shortest interval.
 - **Piano roll editor:** add, delete, move and resize notes, toggle slides, fine grid.
 - **MIDI out + drag-and-drop:** drag the **DRAG MIDI** tile into FL Studio, Ableton Live, Logic, Cubase, Studio One, Reaper… or click it to save a `.mid` file. Notes are also sent on the plugin's MIDI output.
@@ -62,6 +63,7 @@ Run the setup. If SmartScreen appears, click **More info → Run anyway**. The V
 2. Choose a **Genre**, a **Key** and a **Chord Progression**.
 3. Press **GENERATE** until you like the groove; refine it with **Complexity / Density / Octaves / Slides / Swing** or **VARIATION**.
 4. Press play in your DAW (or **PLAY** in the plugin) — the line follows the host tempo and position.
+   In the standalone app set the tempo in the **TEMPO** box: drag up / down (4 pixels per BPM, hold Shift for 0.1 steps), use the mouse wheel or the arrows, or **double-click and type** an exact value (e.g. `128` or `127.5`) and press Enter.
 5. Choose a sound from the **Sound Preset** display, or press **RANDOM**.
 6. Drag the **DRAG MIDI** tile into your DAW when you are happy.
 

@@ -89,7 +89,7 @@ AudioProcessorValueTreeState::ParameterLayout createLayout()
     l.add (std::make_unique<APB> (ParameterID { autoPlay, 1 }, "Pattern Play", true));
     addC (inputMode, "MIDI Input", { "Chord Listen", "Play Synth", "Transpose" }, 0);
     l.add (std::make_unique<APB> (ParameterID { sound, 1 }, "Internal Sound", true));
-    addF (bpm, "Internal BPM", { 60.0f, 200.0f, 1.0f }, 128.0f, unit (" BPM"));
+    addF (bpm, "Internal BPM", { 40.0f, 240.0f, 0.01f }, 128.0f, unit (" BPM", 2));
 
     // ---------------------------------------------------------------- sound
     const StringArray waves { "Sine", "Triangle", "Saw", "Square", "Pulse" };

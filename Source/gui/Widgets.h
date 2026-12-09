@@ -124,4 +124,33 @@ private:
     juce::String text;
     bool alertState = false;
 };
+//==============================================================================
+/** Tempo box: drag up/down (4 px per BPM, Shift = 0.1 steps), mouse wheel, arrows, or double-click to type an exact value. */
+class BpmBox : public juce::Component, public juce::SettableTooltipClient
+{
+public:
+    explicit BpmBox (juce::RangedAudioParameter& p);
+    void paint (juce::Graphics&) override;
+    void resized() override;
+    void mouseDown (const juce::MouseEvent&) override;
+    void mouseDrag (const juce::MouseEvent&) override;
+    void mouseUp (const juce::MouseEvent&) override;
+    void mouseDoubleClick (const juce::MouseEvent&) override;
+    void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
+
+    static juce::String format (double v);
+    void showEditor();
+
+private:
+    void setBpm (double v, bool gesture);
+    void commitEditor();
+    juce::Rectangle<int> upArrow() const   { return getLocalBounds().removeFromRight (18).removeFromTop (getHeight() / 2); }
+    juce::Rectangle<int> downArrow() const { return getLocalBounds().removeFromRight (18).removeFromBottom (getHeight() / 2); }
+
+    juce::RangedAudioParameter& param;
+    juce::ParameterAttachment attachment;
+    juce::TextEditor editor;
+    double value = 120.0, dragStartValue = 120.0;
+    bool dragged = false, inGesture = false;
+};
 } // namespace ab8

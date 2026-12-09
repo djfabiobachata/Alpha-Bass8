@@ -181,9 +181,9 @@ struct Progression
 };
 
 /** Index 0 is "Custom" (the chord slots are used as they are). */
-inline const std::array<Progression, 21>& progressions()
+inline const std::array<Progression, 22>& progressions()
 {
-    static const std::array<Progression, 21> p { {
+    static const std::array<Progression, 22> p { {
         { "Custom (chord lane)",           0, {} },
         { "i - VI - III - VII",            4, { { { 0, Min }, { 8, Maj }, { 3, Maj }, { 10, Maj } } } },
         { "i - iv - v - i",                4, { { { 0, Min }, { 5, Min }, { 7, Min }, { 0, Min } } } },
@@ -205,6 +205,7 @@ inline const std::array<Progression, 21>& progressions()
         { "Bachata: i - VI - III - VII",   4, { { { 0, Min }, { 8, Maj }, { 3, Maj }, { 10, Maj } } } },
         { "Bachata: i - V - i - V",        4, { { { 0, Min }, { 7, Maj }, { 0, Min }, { 7, Maj } } } },
         { "Bachata: i - VII - VI - V",     4, { { { 0, Min }, { 10, Maj }, { 8, Maj }, { 7, Maj } } } },
+        { "Bachata: VI - VII - i - V",     4, { { { 8, Maj }, { 10, Maj }, { 0, Min }, { 7, Maj } } } },
     } };
     return p;
 }

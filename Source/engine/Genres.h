@@ -24,6 +24,14 @@ struct GenreSpec
     int   bpm;             // typical tempo (used for internal preview)
     const char* preset;    // suggested factory sound
     int   progression;     // suggested chord progression index
+
+    /** Optional scripted pitch roles, one string per template (same 16-step grid). When present the genre
+        plays its idiomatic line note-for-note at low/medium complexity:
+          R root, F fifth (below when the string allows), f fifth above, O octave, T third,
+          W scale step down, U scale step up, A approach to the next chord's root, S same note, * free choice */
+    std::vector<const char*> roles {};
+    const char* fill = nullptr;        // phrase-ending fill bar (rhythm)
+    const char* fillRoles = nullptr;   // ... and its roles
 };
 
 const std::vector<GenreSpec>& genres();

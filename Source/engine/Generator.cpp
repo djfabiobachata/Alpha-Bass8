@@ -13,10 +13,12 @@ namespace
         int hold;     // number of steps the template holds this note for (>= 1)
         char kind;    // 'X', 'x', 'g'
         bool explicitHold;
+        char role = '*';
     };
 
-    std::vector<Hit> parseTemplate (const char* t)
+    std::vector<Hit> parseTemplate (const char* t, const char* roles = nullptr)
     {
+        const int rlen = roles != nullptr ? (int) std::strlen (roles) : 0;
         std::vector<Hit> hits;
         const int len = juce::jmin (16, (int) std::strlen (t));
         for (int s = 0; s < len; ++s)
@@ -26,7 +28,7 @@ namespace
             {
                 int hold = 1;
                 while (s + hold < len && t[s + hold] == '-') ++hold;
-                hits.push_back ({ s, hold, c, hold > 1 });
+                hits.push_back ({ s, hold, c, hold > 1, s < rlen && roles[s] != '.' ? roles[s] : '*' });
             }
         }
         return hits;
@@ -70,10 +72,12 @@ void Generator::generate (Pattern& out, const GeneratorSettings& s, const std::a
 
     const int numT = (int) g.templates.size();
     const float cx = juce::jlimit (0.0f, 1.0f, s.complexity);
-    int tA = juce::roundToInt (cx * (float) (numT - 1));
+    const bool scriptedGenre = ! g.roles.empty();
+    // Scripted (idiomatic) genres stay on the basic groove up to medium complexity.
+    int tA = juce::roundToInt ((scriptedGenre ? std::pow (cx, 1.6f) : cx) * (float) (numT - 1));
     const float r0 = rnd (rng);
-    if (r0 < 0.2f) tA = juce::jmax (0, tA - 1);
-    else if (r0 > 0.8f) tA = juce::jmin (numT - 1, tA + 1);
+    if (r0 < 0.2f && ! scriptedGenre) tA = juce::jmax (0, tA - 1);
+    else if (r0 > 0.8f && (! scriptedGenre || cx > 0.6f)) tA = juce::jmin (numT - 1, tA + 1);
     const int tB = juce::jmin (numT - 1, tA + 1 + (rnd (rng) < cx * 0.5f ? 1 : 0));
     const int tC = rnd (rng) < 0.5f ? juce::jmax (0, tA - 1) : tA;
 
@@ -82,6 +86,7 @@ void Generator::generate (Pattern& out, const GeneratorSettings& s, const std::a
     const float slideAmt  = juce::jlimit (0.0f, 1.0f, s.slide);
     const float density   = juce::jlimit (0.0f, 1.0f, s.density);
 
+    const bool scripted = ! g.roles.empty() && g.roles.size() == g.templates.size();
     int prevPitch = rootPitch (chords[0].root, g.baseNote);
     bool skipDownbeat = false;
     float carryLength = 0.0f;       // anticipated note: extra length that crosses the bar line
@@ -90,11 +95,32 @@ void Generator::generate (Pattern& out, const GeneratorSettings& s, const std::a
     {
         // Phrase structure: A A A B (fill on the 4th bar), occasional variation on even bars.
         int t = tA;
-        if (out.bars >= 2 && (bar % 4) == 3 && rnd (rng) < 0.45f + cx * 0.5f) t = tB;
-        else if ((bar % 2) == 1 && rnd (rng) < cx * 0.35f) t = tC;
-        if (out.bars == 1 && rnd (rng) < cx * 0.3f) t = tB;
+        bool useFill = false;
+        if (scripted)
+        {
+            // Idiomatic lines: the same groove every bar, a fill at the end of each phrase.
+            const bool phraseEnd = (out.bars >= 4 && (bar % 4) == 3) || (out.bars == 2 && bar == 1);
+            if (g.fill != nullptr && phraseEnd && rnd (rng) < 0.55f + cx * 0.4f) useFill = true;
+            else if ((bar % 2) == 1 && rnd (rng) < (cx - 0.5f) * 0.8f) t = tC != tA ? tC : juce::jmin (numT - 1, tA + 1);
 
-        std::vector<Hit> hits = parseTemplate (g.templates[(size_t) t]);
+            // Same groove, different note choice: pick among the templates that share this rhythm.
+            if (! useFill && bar > 0 && rnd (rng) < 0.65f)
+            {
+                int same[8], n = 0;
+                for (int j = 0; j < numT && n < 8; ++j)
+                    if (std::strcmp (g.templates[(size_t) j], g.templates[(size_t) t]) == 0) same[n++] = j;
+                if (n > 1) t = same[rng.nextInt (n)];
+            }
+        }
+        else
+        {
+            if (out.bars >= 2 && (bar % 4) == 3 && rnd (rng) < 0.45f + cx * 0.5f) t = tB;
+            else if ((bar % 2) == 1 && rnd (rng) < cx * 0.35f) t = tC;
+            if (out.bars == 1 && rnd (rng) < cx * 0.3f) t = tB;
+        }
+
+        std::vector<Hit> hits = useFill ? parseTemplate (g.fill, g.fillRoles)
+                                        : parseTemplate (g.templates[(size_t) t], scripted ? g.roles[(size_t) t] : nullptr);
 
         // ---------------------------------------------------------------- density
         bool occupied[16] = {};
@@ -110,7 +136,7 @@ void Generator::generate (Pattern& out, const GeneratorSettings& s, const std::a
                 const float w = (st % 4 == 2) ? 0.55f : (st % 2 == 1 ? 0.25f : 0.4f);
                 if (rnd (rng) < extra * w)
                 {
-                    hits.push_back ({ st, 1, (st % 2 == 1 && rnd (rng) < 0.5f) ? 'g' : 'x', false });
+                    hits.push_back ({ st, 1, (st % 2 == 1 && rnd (rng) < 0.5f) ? 'g' : 'x', false, '*' });
                     occupied[st] = true;
                 }
             }
@@ -196,11 +222,40 @@ void Generator::generate (Pattern& out, const GeneratorSettings& s, const std::a
             const int nextStep = isLast ? 16 : hits[i + 1].step;
 
             Role role;
-            if (isFirst && h.step <= 2)
+            int scriptedPitch = -1;
+            const bool followScript = h.role != '*' && (h.step == 0 || rnd (rng) >= juce::jmax (0.0f, cx - 0.6f) * 0.9f);
+            if (followScript)
+            {
+                const int target = rootPitch (next.root, g.baseNote);
+                switch (h.role)
+                {
+                    case 'R': scriptedPitch = rootP; break;
+                    case 'F': scriptedPitch = rootP + iv[1] - 12 >= 28 ? rootP + iv[1] - 12 : rootP + iv[1]; break;   // E1 is the lowest string
+                    case 'f': scriptedPitch = rootP + iv[1]; break;
+                    case 'O': scriptedPitch = rootP + 12 <= hi ? rootP + 12 : rootP; break;
+                    case 'T': scriptedPitch = rootP + iv[0]; break;
+                    case 'W': scriptedPitch = scaleNeighbour (prevPitch, -1, s.key, s.scale); break;
+                    case 'U': scriptedPitch = scaleNeighbour (prevPitch, 1, s.key, s.scale); break;
+                    case 'S': scriptedPitch = prevPitch; break;
+                    case 'A':
+                    {
+                        // approach the next root from the nearest side of the previous note
+                        const int t0 = fitRange (target, lo, hi);
+                        const int from = prevPitch > t0 ? 1 : -1;
+                        scriptedPitch = (cx > 0.35f || inScale (t0 + from, s.key, s.scale)) ? t0 + from
+                                                                                           : scaleNeighbour (t0, from, s.key, s.scale);
+                        break;
+                    }
+                    default: break;
+                }
+            }
+            if (scriptedPitch >= 0)
+                role = SameR;
+            else if (isFirst && h.step <= 2)
                 role = rnd (rng) < 0.9f ? RootR : (g.wOctave > 0.6f ? OctaveR : FifthR);
             else if (h.kind == 'g')
                 role = rnd (rng) < 0.55f ? SameR : OctaveR;
-            else if (isLast && chordChanges && out.bars > 1 && rnd (rng) < g.approach * (0.45f + cx * 0.8f))
+            else if (! scripted && isLast && chordChanges && out.bars > 1 && rnd (rng) < g.approach * (0.45f + cx * 0.8f))
                 role = ApproachR;
             else
             {
@@ -215,7 +270,7 @@ void Generator::generate (Pattern& out, const GeneratorSettings& s, const std::a
 
             BassNote n;
             n.start = (float) (bar * 16 + h.step);
-            n.pitch = fitRange (pitchFor (role), lo, hi);
+            n.pitch = fitRange (scriptedPitch >= 0 ? scriptedPitch : pitchFor (role), lo, hi);
 
             // Length: held template notes keep their length (clipped by the next hit); others use the gate.
             const int room = nextStep - h.step;
