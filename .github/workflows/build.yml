@@ -177,8 +177,14 @@ jobs:
   release:
     name: GitHub Release
     # A release is published automatically for every new VERSION in CMakeLists.txt pushed to main
-    # (or for a pushed v* tag). Existing releases are never overwritten.
-    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+    # (or for a pushed v* tag). If one platform could not be built (e.g. no macOS runner available),
+    # the release is published with the others and the missing files are added by the next successful run
+    # ("Re-run failed jobs" or a new push). Existing files are never overwritten.
+    if: >-
+      always() && github.event_name == 'push' &&
+      (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) &&
+      needs.linux-tests.result == 'success' &&
+      (needs.macos.result == 'success' || needs.windows.result == 'success')
     needs: [ linux-tests, macos, windows ]
     runs-on: ubuntu-latest
     steps:
@@ -186,16 +192,30 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           path: artifacts
-      - name: Create release
+      - name: Create or complete the release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           V=$(grep -Eo 'VERSION [0-9]+\.[0-9]+\.[0-9]+' CMakeLists.txt | head -1 | cut -d' ' -f2)
           TAG="v$V"
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            echo "Release $TAG already exists - bump VERSION in CMakeLists.txt to publish a new one."
-            exit 0
+          shopt -s nullglob
+          FILES=(artifacts/macos/* artifacts/windows/* artifacts/screenshots/alpha-bass8.png)
+          ls -la "${FILES[@]}"
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            cp packaging/RELEASE_NOTES.md notes.md
+            if [ ! -d artifacts/macos ]; then
+              printf '\n> macOS files are being built and will be added to this release shortly.\n' >> notes.md
+            fi
+            gh release create "$TAG" "${FILES[@]}" --target "$GITHUB_SHA" --title "Alpha Bass8 $TAG" --notes-file notes.md
+          else
+            EXISTING=$(gh release view "$TAG" --json assets -q '.assets[].name')
+            for f in "${FILES[@]}"; do
+              if ! grep -qxF "$(basename "$f")" <<< "$EXISTING"; then
+                echo "Adding missing $(basename "$f")"
+                gh release upload "$TAG" "$f"
+              fi
+            done
+            if [ -d artifacts/macos ]; then
+              gh release edit "$TAG" --notes-file packaging/RELEASE_NOTES.md
+            fi
           fi
-          ls -R artifacts
-          gh release create "$TAG" artifacts/macos/* artifacts/windows/* artifacts/screenshots/alpha-bass8.png \
-            --target "$GITHUB_SHA" --title "Alpha Bass8 $TAG" --notes-file packaging/RELEASE_NOTES.md
