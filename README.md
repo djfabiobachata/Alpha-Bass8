@@ -21,7 +21,7 @@ Alpha Bass8 includes **four Bachata bass styles** — Tradicional, Moderna / Urb
   - **Latin & Caribbean:** Reggaeton, Salsa Tumbao, Dancehall, Afrobeats
   - **Band:** Rock, Metal
   - **Atmospheric:** Ambient
-- **Real Bachata bass:** the Bachata styles play the idiomatic syncopated groove — *1, 2-and, 3, 4* (counted *1 e 3 4, 5 e 7 8*) — with root on the downbeat, fifth on beat 3 and an octave / walking fill at the end of each 4-bar phrase that leads into the next chord. Complexity adds pickups, octave pops and passing notes on top of that groove.
+- **Real Bachata bass:** the Bachata styles play the idiomatic syncopated groove — *1, 2-and, 3, 4* (counted *1 e 3 4, 5 e 7 8*) — with root on the downbeat and fifth on beat 3. Each style has its own vocabulary of grooves and phrase-ending fills (walks, arpeggios, octave pops, runs, approach notes), combined at random so every generation is different. Complexity widens the vocabulary.
 - **Genre-aware generator:** every genre has its own rhythm patterns, register, note choices (root, fifth, octave, third, seventh, passing and approach notes), anticipations, slides and swing. The same seed and settings always give the same line, so the knobs *morph* the current bassline instead of replacing it.
 - **Generator controls:** Complexity, Density, Octave jumps, Slides, Swing, Length (1 / 2 / 4 / 8 bars), Variation, Undo / Redo, transpose ±1.
 - **Chords:** 21 progressions (including six Bachata progressions), a per-bar chord lane you can click to set any chord, and **Chord Listen**: play chords into the plugin and it detects them (and the key) automatically.

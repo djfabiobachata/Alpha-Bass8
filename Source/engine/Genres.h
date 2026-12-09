@@ -1,6 +1,7 @@
 // Genre definitions used by the bassline generator.
 #pragma once
 #include <vector>
+#include <utility>
 
 namespace ab8
 {
@@ -25,13 +26,16 @@ struct GenreSpec
     const char* preset;    // suggested factory sound
     int   progression;     // suggested chord progression index
 
-    /** Optional scripted pitch roles, one string per template (same 16-step grid). When present the genre
-        plays its idiomatic line note-for-note at low/medium complexity:
-          R root, F fifth (below when the string allows), f fifth above, O octave, T third,
-          W scale step down, U scale step up, A approach to the next chord's root, S same note, * free choice */
+    /** Optional idiomatic vocabulary (used by the Bachata styles). One role string per template, same 16-step grid.
+        Each role is a *slot* resolved at random every time, so lines vary while staying in the style:
+          R root            r root (sometimes octave)      F fifth (below when the string allows, sometimes above)
+          f fifth above     O octave                       T third
+          4 beat-4 choice (root / fifth / octave / third / approach)
+          P pickup (approach to the next chord, octave or passing note)
+          W scale step down U scale step up                A approach to the next root     S same note   * free */
     std::vector<const char*> roles {};
-    const char* fill = nullptr;        // phrase-ending fill bar (rhythm)
-    const char* fillRoles = nullptr;   // ... and its roles
+    /** Phrase-ending fills: { rhythm, roles }, ordered from simple to busy. */
+    std::vector<std::pair<const char*, const char*>> fills {};
 };
 
 const std::vector<GenreSpec>& genres();

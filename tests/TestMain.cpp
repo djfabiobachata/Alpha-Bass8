@@ -137,29 +137,46 @@ int main (int argc, char** argv)
                 {
                     if (gg.roles.size() != gg.templates.size()) rolesOk = false;
                     for (auto* r : gg.roles) if (std::strlen (r) != 16) rolesOk = false;
-                    if (gg.fill != nullptr && (std::strlen (gg.fill) != 16 || std::strlen (gg.fillRoles) != 16)) rolesOk = false;
+                    for (auto& f : gg.fills) if (std::strlen (f.first) != 16 || std::strlen (f.second) != 16) rolesOk = false;
                 }
             CHECK (rolesOk, "scripted role strings match their templates");
             const int gi = genreIndexByName ("Bachata Tradicional");
-            for (uint32_t seed = 1; seed < 40; ++seed)
+            std::set<std::string> lines, fills, grooves;
+            for (uint32_t seed = 1; seed < 60; ++seed)
             {
                 GeneratorSettings s; s.genre = gi; s.bars = 4; s.seed = seed; s.key = 9;
                 Pattern p; Generator::generate (p, s, chords);
-                for (int bar = 0; bar < 3; ++bar)
+                std::string whole;
+                for (int bar = 0; bar < 4; ++bar)
                 {
                     std::set<int> on;
+                    std::string sig;
                     for (int i = 0; i < p.numNotes; ++i)
                     {
                         const auto& n = p.notes[(size_t) i];
                         if ((int) n.start / 16 != bar) continue;
                         on.insert ((int) n.start % 16);
+                        sig += std::to_string ((int) n.start % 16) + ":" + std::to_string (n.pitch - 24) + " ";
                         if ((int) n.start % 16 == 0 && n.pitch % 12 != chords[(size_t) bar].root) rootOk = false;
                     }
-                    for (int must : { 0, 6, 8, 12 }) if (! on.count (must)) grooveOk = false;
-                    for (int st : on) if (st != 0 && st != 6 && st != 8 && st != 12 && st != 14) grooveOk = false;
+                    whole += sig + "| ";
+                    if (bar == 3) fills.insert (sig);
+                    else
+                    {
+                        std::string rh; for (int st : on) rh += std::to_string (st) + " ";
+                        grooves.insert (rh);
+                        // every groove bar keeps the bachata syncopation: downbeat, the "and" of 2, beat 3
+                        for (int must : { 0, 6, 8 }) if (! on.count (must)) grooveOk = false;
+                    }
                 }
+                lines.insert (whole);
             }
-            CHECK (grooveOk, "Bachata Tradicional plays 1, 2&, 3, 4 in every groove bar");
+            std::cout << "  bachata variety (59 seeds): " << lines.size() << " different lines, " << grooves.size()
+                      << " groove rhythms, " << fills.size() << " different phrase endings\n";
+            CHECK (lines.size() >= 55, "Bachata generations are all different");
+            CHECK (grooves.size() >= 4, "Bachata uses several groove variations");
+            CHECK (fills.size() >= 25, "Bachata phrase endings vary");
+            CHECK (grooveOk, "Bachata Tradicional keeps 1, 2&, 3 syncopation in every groove bar");
             CHECK (rootOk, "Bachata Tradicional starts every bar on the chord root");
         }
         CHECK (BpmBox::format (128.0) == "128" && BpmBox::format (127.5) == "127.5" && BpmBox::format (96.25) == "96.25", "BPM display format");

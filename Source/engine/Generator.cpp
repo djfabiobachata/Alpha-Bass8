@@ -74,7 +74,9 @@ void Generator::generate (Pattern& out, const GeneratorSettings& s, const std::a
     const float cx = juce::jlimit (0.0f, 1.0f, s.complexity);
     const bool scriptedGenre = ! g.roles.empty();
     // Scripted (idiomatic) genres stay on the basic groove up to medium complexity.
-    int tA = juce::roundToInt ((scriptedGenre ? std::pow (cx, 1.6f) : cx) * (float) (numT - 1));
+    int tA = juce::roundToInt (cx * (float) (numT - 1));
+    if (scriptedGenre)   // main groove: one of the core grooves, busier ones become possible with complexity
+        tA = rng.nextInt (juce::jlimit (1, numT, 2 + juce::roundToInt (cx * cx * (float) (numT - 2))));
     const float r0 = rnd (rng);
     if (r0 < 0.2f && ! scriptedGenre) tA = juce::jmax (0, tA - 1);
     else if (r0 > 0.8f && (! scriptedGenre || cx > 0.6f)) tA = juce::jmin (numT - 1, tA + 1);
@@ -95,22 +97,25 @@ void Generator::generate (Pattern& out, const GeneratorSettings& s, const std::a
     {
         // Phrase structure: A A A B (fill on the 4th bar), occasional variation on even bars.
         int t = tA;
-        bool useFill = false;
+        const char* fillRhythm = nullptr;
+        const char* fillRoles = nullptr;
         if (scripted)
         {
-            // Idiomatic lines: the same groove every bar, a fill at the end of each phrase.
-            const bool phraseEnd = (out.bars >= 4 && (bar % 4) == 3) || (out.bars == 2 && bar == 1);
-            if (g.fill != nullptr && phraseEnd && rnd (rng) < 0.55f + cx * 0.4f) useFill = true;
-            else if ((bar % 2) == 1 && rnd (rng) < (cx - 0.5f) * 0.8f) t = tC != tA ? tC : juce::jmin (numT - 1, tA + 1);
-
-            // Same groove, different note choice: pick among the templates that share this rhythm.
-            if (! useFill && bar > 0 && rnd (rng) < 0.65f)
+            // Idiomatic lines: a main groove that comes back, other grooves from the same vocabulary, and a fill
+            // (chosen from many) at the end of each phrase. Complexity widens the vocabulary.
+            const int pool = juce::jlimit (2, numT, 2 + juce::roundToInt (cx * 1.2f * (float) (numT - 2)));
+            const bool phraseEnd = (out.bars >= 4 && (bar % 4) == 3) || (out.bars == 2 && bar == 1)
+                                   || (out.bars == 1 && rnd (rng) < 0.3f);
+            const bool midFill = out.bars >= 4 && (bar % 4) == 1 && rnd (rng) < cx * 0.3f;
+            if (! g.fills.empty() && ((phraseEnd && rnd (rng) < 0.6f + cx * 0.35f) || midFill))
             {
-                int same[8], n = 0;
-                for (int j = 0; j < numT && n < 8; ++j)
-                    if (std::strcmp (g.templates[(size_t) j], g.templates[(size_t) t]) == 0) same[n++] = j;
-                if (n > 1) t = same[rng.nextInt (n)];
+                const int nf = (int) g.fills.size();
+                const int fpool = juce::jlimit (2, nf, 3 + juce::roundToInt (cx * (float) (nf - 3)));
+                const auto& f = g.fills[(size_t) rng.nextInt (fpool)];
+                fillRhythm = f.first; fillRoles = f.second;
             }
+            else if (bar == 0 || rnd (rng) < 0.5f) t = tA;                   // main groove
+            else t = rng.nextInt (pool);                                      // another groove of the style
         }
         else
         {
@@ -119,8 +124,8 @@ void Generator::generate (Pattern& out, const GeneratorSettings& s, const std::a
             if (out.bars == 1 && rnd (rng) < cx * 0.3f) t = tB;
         }
 
-        std::vector<Hit> hits = useFill ? parseTemplate (g.fill, g.fillRoles)
-                                        : parseTemplate (g.templates[(size_t) t], scripted ? g.roles[(size_t) t] : nullptr);
+        std::vector<Hit> hits = fillRhythm != nullptr ? parseTemplate (fillRhythm, fillRoles)
+                                                      : parseTemplate (g.templates[(size_t) t], scripted ? g.roles[(size_t) t] : nullptr);
 
         // ---------------------------------------------------------------- density
         bool occupied[16] = {};
@@ -230,7 +235,40 @@ void Generator::generate (Pattern& out, const GeneratorSettings& s, const std::a
                 switch (h.role)
                 {
                     case 'R': scriptedPitch = rootP; break;
-                    case 'F': scriptedPitch = rootP + iv[1] - 12 >= 28 ? rootP + iv[1] - 12 : rootP + iv[1]; break;   // E1 is the lowest string
+                    case 'r': scriptedPitch = (rnd (rng) < 0.1f + octaveAmt * 0.3f && rootP + 12 <= hi) ? rootP + 12 : rootP; break;
+                    case 'F':
+                    {
+                        const int down = rootP + iv[1] - 12, up = rootP + iv[1];            // E1 is the lowest string
+                        scriptedPitch = (down >= 28 && rnd (rng) < 0.7f) ? down : up;
+                        break;
+                    }
+                    case '4':
+                    {
+                        float w[5] = { 0.35f, 0.3f, 0.12f + octaveAmt * 0.3f, 0.05f + cx * 0.15f, chordChanges ? 0.1f + cx * 0.2f : 0.0f };
+                        float sum = 0; for (float x : w) sum += x;
+                        float r = rnd (rng) * sum; int k = 0;
+                        while (k < 4 && (r -= w[k]) >= 0) ++k;
+                        const int down = rootP + iv[1] - 12;
+                        if (k == 0)      scriptedPitch = rootP;
+                        else if (k == 1) scriptedPitch = (down >= 28 && rnd (rng) < 0.5f) ? down : rootP + iv[1];
+                        else if (k == 2) scriptedPitch = rootP + 12 <= hi ? rootP + 12 : rootP;
+                        else if (k == 3) scriptedPitch = rootP + iv[0];
+                        else             scriptedPitch = fitRange (target, lo, hi) + (prevPitch > target ? 1 : -1);
+                        break;
+                    }
+                    case 'P':
+                    {
+                        const float r = rnd (rng);
+                        if (chordChanges && r < 0.55f)
+                        {
+                            const int t0 = fitRange (target, lo, hi);
+                            const int dir = rnd (rng) < 0.6f ? -1 : 1;
+                            scriptedPitch = rnd (rng) < 0.6f ? t0 + dir : scaleNeighbour (t0, dir, s.key, s.scale);
+                        }
+                        else if (r < 0.75f) scriptedPitch = rootP + 12 <= hi ? rootP + 12 : rootP + iv[1];
+                        else                scriptedPitch = scaleNeighbour (prevPitch, rnd (rng) < 0.5f ? 1 : -1, s.key, s.scale);
+                        break;
+                    }
                     case 'f': scriptedPitch = rootP + iv[1]; break;
                     case 'O': scriptedPitch = rootP + 12 <= hi ? rootP + 12 : rootP; break;
                     case 'T': scriptedPitch = rootP + iv[0]; break;
@@ -242,8 +280,11 @@ void Generator::generate (Pattern& out, const GeneratorSettings& s, const std::a
                         // approach the next root from the nearest side of the previous note
                         const int t0 = fitRange (target, lo, hi);
                         const int from = prevPitch > t0 ? 1 : -1;
-                        scriptedPitch = (cx > 0.35f || inScale (t0 + from, s.key, s.scale)) ? t0 + from
-                                                                                           : scaleNeighbour (t0, from, s.key, s.scale);
+                        const float r = rnd (rng);
+                        if (r < 0.5f)       scriptedPitch = t0 + from;                                   // chromatic
+                        else if (r < 0.8f)  scriptedPitch = scaleNeighbour (t0, from, s.key, s.scale);  // diatonic
+                        else if (r < 0.9f)  scriptedPitch = t0 - from;                                   // from the other side
+                        else                scriptedPitch = t0 + 7 - 12 >= 28 ? t0 - 5 : t0 + 7;        // fifth of the next chord
                         break;
                     }
                     default: break;
