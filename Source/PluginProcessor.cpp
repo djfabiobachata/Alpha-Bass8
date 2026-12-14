@@ -1,4 +1,5 @@
 #include "PluginProcessor.h"
+#include "engine/AlphaSafety.h"
 #include "gui/PluginEditor.h"
 
 using namespace ab8;
@@ -767,10 +768,30 @@ void AlphaBass8Processor::processBlock (juce::AudioBuffer<float>& buffer, juce::
         }
     }
 
+    // self-healing: a NaN / Inf in the synth (filters, string, DC blocker) would stay there for
+    // every following note and the plug-in went silent until it was re-inserted. Check the synth
+    // before the FX (the soft clipper would turn an Inf into a constant full-scale signal).
+    {
+        const float* mono = monoBuffer.data();
+        if (! alpha_safety::isClean (&mono, 1, numSamples))
+        {
+            std::fill (monoBuffer.begin(), monoBuffer.begin() + numSamples, 0.0f);
+            synth.reset();
+            fx.reset();
+        }
+    }
+
     if (! soundOn) std::fill (monoBuffer.begin(), monoBuffer.begin() + numSamples, 0.0f);
 
     buffer.clear();
     fx.process (monoBuffer.data(), buffer, numSamples, fp);
+
+    if (! alpha_safety::isClean (buffer.getArrayOfReadPointers(), buffer.getNumChannels(), numSamples))
+    {
+        buffer.clear();
+        synth.reset();
+        fx.reset();
+    }
 
     // ---- meters / scope
     float peak = 0.0f;

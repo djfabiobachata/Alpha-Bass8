@@ -81,6 +81,9 @@ class SVF
 {
 public:
     void reset() noexcept { ic1 = ic2 = 0.0f; }
+   #if ALPHA_TEST_BUILD
+    void debugPoison (float v) noexcept { ic1 = ic2 = v; }   // tests only
+   #endif
     void setCoefs (float g_, float k_) noexcept
     {
         g = g_; k = k_;
@@ -128,6 +131,11 @@ public:
     }
 
     void setSample (SampleData* s) noexcept { sample = s; }
+
+   #if ALPHA_TEST_BUILD
+    /** Tests only: the filters in the state a numerical accident would leave them. */
+    void debugPoison (float v) noexcept { f1.debugPoison (v); f2.debugPoison (v); dcY = v; }
+   #endif
 
     void setParams (const SynthParams& p) noexcept
     {

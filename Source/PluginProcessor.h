@@ -100,6 +100,10 @@ public:
 
     bool isStandalone() const noexcept { return wrapperType == wrapperType_Standalone; }
 
+   #if ALPHA_TEST_BUILD
+    void debugPoisonDspState (float v) noexcept { synth.debugPoison (v); }
+   #endif
+
 private:
     void timerCallback() override;
     void publishPattern();

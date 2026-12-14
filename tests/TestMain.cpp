@@ -3,6 +3,7 @@
 #include "PluginProcessor.h"
 #include "gui/PluginEditor.h"
 #include <chrono>
+#include <limits>
 #include <iostream>
 #include <set>
 
@@ -54,6 +55,46 @@ static void printPattern (const Pattern& p, int bars = 2)
     std::cout << "\n      ";
     for (int i = 0; i < juce::jmin (12, p.numNotes); ++i) std::cout << midiNoteName (p.notes[(size_t) i].pitch) << " ";
     std::cout << "\n";
+}
+
+// ---- recovery from NaN / Inf ---------------------------------------------------------------
+// Played as an instrument: a note every 250 ms for 4 s; at 2 s the synth filters get a NaN / Inf
+// (what a numerical accident would leave). Returns the peak of the last second, -1 if a
+// non-finite value came out. Before the fix the plug-in went silent until re-inserted.
+static float recoveryRun (float poison, bool doPoison, int block)
+{
+    const double sr = 48000.0;
+    AlphaBass8Processor p;
+    p.setPlayConfigDetails (0, 2, sr, 512);
+    p.prepareToPlay (sr, 512);
+    setParam (p, pid::inputMode, 1);
+    AudioBuffer<float> buf (2, block);
+    const int total = (int) (sr * 4.0), quarter = (int) (sr * 0.25), poisonAt = (int) (sr * 2.0);
+    float peak = 0.0f;
+    bool finite = true, poisoned = false;
+    for (int pos = 0; pos < total; pos += block)
+    {
+        const int n = jmin (block, total - pos);
+        buf.setSize (2, n, false, false, true);
+        MidiBuffer m;
+        for (int i = 0; i < n; ++i)
+            if ((pos + i) % quarter == 0)
+            {
+                const int k = (pos + i) / quarter;
+                if (k > 0) m.addEvent (MidiMessage::noteOff (1, 36 + ((k - 1) % 2) * 7), i);
+                m.addEvent (MidiMessage::noteOn (1, 36 + (k % 2) * 7, (uint8) 100), i);
+            }
+        if (doPoison && ! poisoned && pos + n > poisonAt) { p.debugPoisonDspState (poison); poisoned = true; }
+        p.processBlock (buf, m);
+        for (int ch = 0; ch < 2; ++ch)
+            for (int i = 0; i < n; ++i)
+            {
+                const float v = buf.getSample (ch, i);
+                if (! std::isfinite (v)) finite = false;
+                else if (pos + i >= (int) (sr * 3.0)) peak = jmax (peak, std::abs (v));
+            }
+    }
+    return finite ? peak : -1.0f;
 }
 
 int main (int argc, char** argv)
@@ -419,6 +460,20 @@ int main (int argc, char** argv)
             PNGImageFormat().writeImageToStream (img, os);
         }
         ed.reset();
+    }
+
+    std::cout << "== Recovery from NaN / Inf (the plug-in must not stay silent or stuck)\n";
+    for (int block : { 64, 512 })
+    {
+        const float clean = recoveryRun (0.0f, false, block);
+        for (float poison : { std::numeric_limits<float>::quiet_NaN(), std::numeric_limits<float>::infinity() })
+        {
+            const float bad = recoveryRun (poison, true, block);
+            const double diffDb = 20.0 * std::log10 (jmax (1.0e-9f, bad) / jmax (1.0e-9f, clean));
+            CHECK (bad > 0.0f && std::abs (diffDb) < 3.0,
+                   "block " + std::to_string (block) + ", " + (std::isnan (poison) ? "NaN" : "Inf")
+                   + " in the synth: peak after " + std::to_string (bad) + " (clean run " + std::to_string (clean) + ")");
+        }
     }
 
     std::cout << (failures == 0 ? "\nALL TESTS PASSED\n" : "\nTESTS FAILED: " + std::to_string (failures) + "\n");
