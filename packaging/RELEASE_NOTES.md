@@ -4,6 +4,9 @@ Bassline generator with a built-in bass synth. Pick a genre, a key and a chord p
 
 **New in Alpha Bass8:** four **Bachata** bass styles - Tradicional, Moderna / Urbana, 808 and Derecho / Mambo - next to 25 other genres.
 
+### What's new in 1.2.2
+- **Fixed: the sound could disappear after a while.** After some minutes of use the instrument could go silent until it was removed from the track and inserted again. The cause was an invalid value (NaN / Inf) getting stuck inside the sound engine. Now, if anything goes wrong inside, it resets itself within one audio block and keeps playing.
+
 ### What's new in 1.2.1
 - The *Bachata Sensual* style is now called **Bachata 808** (Sensual is a dance style, not a musical one), with a new **Bachata 808** sound: sine 808 with a short pitch drop, glide and light drive. The previous sub sound is still there as *Bachata Deep Sub*.
 
